@@ -1,0 +1,51 @@
+🔹 What are cgroups?
+
+cgroups (control groups) are a Linux kernel feature that Docker uses to limit, isolate, and monitor resources (CPU, memory, disk I/O, network, and processes) for a group of processes.
+
+Think of them as resource “fences” around containers.
+
+Each container runs inside its own cgroup so it can’t take over all the host’s resources.
+
+Docker automatically creates cgroups for containers under /sys/fs/cgroup/.
+
+🔹 Types of Resources Controlled by cgroups
+
+CPU → how much processing power a container can use.
+
+Memory → restrict RAM usage (avoid one container consuming all memory).
+
+PIDs (process IDs) → limit how many processes can be spawned (prevents fork bombs).
+
+I/O (block devices) → restrict disk read/write rates.
+
+Network (indirectly, via tc).
+
+# 1. List all Docker images available on your system
+docker images
+**********************************
+# 2. Run an Alpine container in detached mode with a process limit of 5
+docker run -itd --pids-limit 5 alpine
+# -itd       → interactive terminal + detached (runs in background)
+# --pids-limit 5 → restrict container to max 5 processes
+# alpine     → lightweight Linux image
+#Without this, a misbehaving container could spawn thousands of processes (fork bomb) and crash your host machine.
+*****************************************
+# 3. Find the cgroup directory for this container (replace <container_id> with real ID)
+find /sys/fs/cgroup/pids/docker/<container_id>/
+# This shows all files managed by cgroups for process IDs (pids).
+
+# 4. Move into the container’s PID control directory
+cd /sys/fs/cgroup/pids/docker/<container_id>/
+
+# 5. List all files in this directory
+ls
+# You’ll see files like: cgroup.procs, pids.current, pids.max, tasks
+
+# 6. Check the maximum number of processes allowed for the container
+cat pids.max
+# Should output: 5 (the limit you set with --pids-limit)
+
+# 7. (Optional) Check how many processes are currently running in the container
+cat pids.current
+# Shows the live count of processes inside that container
+

@@ -1,0 +1,93 @@
+Docker namespaces are a feature provided by the Linux kernel that Docker uses to isolate containers from each other and from the host system.
+
+Think of namespaces as a way to give each container its own view of the system — its own processes, network, users, and so on — so that one container cannot interfere with another.
+
+ATTACK
+**************
+
+# Try to create a secret file on the host (permission denied since not root)
+echo "1234" > /root/secret.txt   
+
+# Pull the Alpine Linux lightweight image
+docker pull alpine    
+*****************************************************
+# Run an Alpine container interactively and mount host's root (/) at /shared inside container
+docker run -it -v /:/shared/ alpine sh 
+
+docker run
+
+Start a new container.
+
+-it
+
+-i → interactive mode (keeps STDIN open).
+
+-t → allocate a pseudo-TTY (gives you a terminal).
+→ Together, -it means you’ll be dropped into an interactive shell.
+
+-v /:/shared/
+
+-v mounts a volume from the host into the container.
+
+Here, / (the entire root filesystem of the host) is mounted into /shared inside the container.
+
+This means inside the container, you can access all host files under /shared.
+
+alpine
+
+The image you’re using. Alpine is a very small Linux distribution, great for testing.
+
+sh
+
+Command to run inside the container.
+
+Instead of running a process and exiting, this starts a shell so you can explore.   
+***************************************************************************************
+# Inside container: move into the mounted host filesystem
+cd shared    
+
+# List directories (shows host directories inside container)
+ls    
+
+# Go to host's root user directory
+cd root    
+
+# Read the secret file from host
+cat secret.txt    
+
+SOLUTION
+**************
+docker stop $(docker ps -aq)    # Stop all running containers
+docker rm $(docker ps -aq)      # Remove all containers
+
+sudo systemctl stop docker      # Stop the Docker service
+
+# Restart Docker with user namespace remapping enabled
+sudo dockerd --userns-remap=default &
+
+
+⚙️ What is user namespace remapping?
+
+By default:
+
+A process running as root inside a container is also root on the host (dangerous if you mount volumes).
+
+With user namespaces:
+
+Root inside the container is mapped to an unprivileged UID on the host.
+
+Example:
+
+Container root (UID 0) → Host UID 100000
+
+Container user 1 → Host UID 100001
+
+This means:
+
+Even if a container is “root,” it cannot modify sensitive host files when volumes are mounted.
+
+It greatly improves container security.
+
+
+
+

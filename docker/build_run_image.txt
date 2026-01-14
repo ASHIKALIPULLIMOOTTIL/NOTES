@@ -1,0 +1,52 @@
+┌──(kali㉿kali)-[~/docker_workspace]
+└─$ cat index.html 
+<html>
+  <body>
+    <h1>HelloWorld..!! I am inside a container..!!</h1>
+  </body>
+</html>
+
+     → This is the webpage you’ll serve with Apache.          
+
+┌──(kali㉿kali)-[~/docker_workspace]
+└─$ cat Dockerfile 
+FROM ubuntu:16.04
+
+RUN apt-get update -y
+RUN apt-get install -y apache2
+
+RUN chown -R www-data:www-data /var/www/
+ENV APACHE_RUN_USER www-data
+ENV APACHE_RUN_GROUP www-data
+ENV APACHE_LOG_DIR /var/log/apache2
+ENV APACHE_LOCK_DIR /var/lock/apache2
+ENV APACHE_PID_FILE /var/run/apache2.pid
+
+ADD index.html /var/www/html/
+
+EXPOSE 80
+ENTRYPOINT ["/usr/sbin/apache2ctl"]            
+CMD ["-D", "FOREGROUND"]
+
+    → This creates a custom Apache server image that serves your index.html.
+    
+┌──(kali㉿kali)-[~/docker_workspace]
+└─$ docker build -t server:latest .
+
+ERROR: permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Head "http://%2Fvar%2Frun%2Fdocker.sock/_ping": dial unix /var/run/docker.sock: connect: permission denied
+                                                                                
+┌──(kali㉿kali)-[~/docker_workspace]
+└─$ sudo docker build -t server:latest .
+[sudo] password for kali: 
+[+] Building 84.8s (10/10) FINISHED                              docker:default
+ => [internal] load build definition fr
+ 
+ ┌──(kali㉿kali)-[~/docker_workspace]
+└─$ sudo docker run -d -p 8080:80 server:latest
+15b833534f62ea58a97f942d2999c06438c073d06f1c3035921effd49ddac4b5
+                                                                   
+  Then open a browser and visit:
+    http://localhost:8080
+    
+    ✅ So you just built your own Docker image with Apache + custom webpage and served it inside a container.
+                                                                 
